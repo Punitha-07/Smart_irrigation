@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Smart Irrigation IoT Dashboard</title>
+<meta name="claude:search" content="Dynamic IoT dashboard for precision agriculture and smart irrigation. Shows live soil moisture, temperature, humidity, tank level and pump status with ThingSpeak-style charts and a Blynk-style control panel (pump switch, auto mode, threshold slider). Green farm theme; works on phone and laptop.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f7f2;--card:#fff;--tx:#17301c;--mu:#5d7262;--bd:#dbe6d9;--ac:#2e9e4f;--bl:#1e88e5;--rd:#e53935;--og:#fb8c00;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a12;--card:#17251b;--tx:#e6f2e8;--mu:#97ae9c;--bd:#264030;--ac:#4cc46d;--bl:#5aaaf5;--rd:#ff6b66;--og:#ffa94d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1a12;--card:#17251b;--tx:#e6f2e8;--mu:#97ae9c;--bd:#264030;--ac:#4cc46d;--bl:#5aaaf5;--rd:#ff6b66;--og:#ffa94d;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.w{max-width:1100px;margin:auto;padding:14px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+h1{font-size:1.25rem;margin:0}h1 small{display:block;font-weight:400;color:var(--mu);font-size:.8rem}
+.badge{padding:4px 10px;border-radius:99px;font-size:.75rem;background:var(--card);border:1px solid var(--bd)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ac);margin-right:6px;animation:p 1.4s infinite}
+@keyframes p{50%{opacity:.25}}
+.g{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
+.k .l{color:var(--mu);font-size:.78rem}.k .v{font-size:1.9rem;font-weight:700}.k .u{font-size:.9rem;color:var(--mu);font-weight:400}
+.bar{height:8px;border-radius:9px;background:var(--bd);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--ac);transition:width .6s}
+h2{font-size:1rem;margin:0 0 8px}.sec{margin-top:16px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+canvas{width:100%;height:190px;display:block}
+.tag{font-size:.7rem;padding:2px 8px;border-radius:6px;color:#fff;margin-left:6px;vertical-align:middle}
+.ts{background:#d62c1a}.bk{background:#00b3a4}
+.row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--bd)}.row:last-child{border:0}
+.sw{position:relative;width:50px;height:28px}.sw input{opacity:0;width:100%;height:100%;position:absolute;margin:0;z-index:2;cursor:pointer}
+.sw span{position:absolute;inset:0;background:var(--bd);border-radius:20px;transition:.2s}.sw span:after{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+span{background:var(--ac)}.sw input:checked+span:after{left:25px}
+input[type=range]{width:100%;accent-color:var(--ac)}
+#log{max-height:190px;overflow:auto;font-size:.82rem;font-family:ui-monospace,monospace}#log div{padding:3px 0;border-bottom:1px dashed var(--bd)}
+.tbl{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{border:1px solid var(--bd);padding:7px;text-align:left}th{background:var(--bg)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.82rem}.flow b{background:var(--bg);border:1px solid var(--bd);padding:6px 10px;border-radius:8px;font-weight:500}
+button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit}
+button.s{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+footer{margin:18px 0 6px;color:var(--mu);font-size:.75rem;text-align:center}
+</style></head><body><div class="w">
+<header>
+<h1>🌱 Precision Agriculture &amp; Smart Irrigation<small>Cloud-Based IoT Platforms Dashboard · ThingSpeak + Blynk</small></h1>
+<div><span class="badge" id="mode"><span class="dot"></span>Simulation mode</span> <span class="badge" id="clock"></span> <button class="s" id="th">🌓</button></div>
+</header>
+
+<div class="g">
+<div class="c k"><div class="l">💧 Soil moisture</div><div class="v"><span id="m">0</span><span class="u"> %</span></div><div class="bar"><i id="mb"></i></div></div>
+<div class="c k"><div class="l">🌡️ Temperature</div><div class="v"><span id="t">0</span><span class="u"> °C</span></div><div class="l" id="ts"></div></div>
+<div class="c k"><div class="l">☁️ Humidity</div><div class="v"><span id="h">0</span><span class="u"> %</span></div></div>
+<div class="c k"><div class="l">🛢️ Water tank</div><div class="v"><span id="tk">0</span><span class="u"> %</span></div><div class="bar"><i id="tb" style="background:var(--bl)"></i></div></div>
+<div class="c k"><div class="l">☀️ Light</div><div class="v"><span id="lx">0</span><span class="u"> lux</span></div></div>
+<div class="c k"><div class="l">🚰 Pump</div><div class="v" id="ps">OFF</div><div class="l" id="wu">Water used today: 0 L</div></div>
+</div>
+
+<div class="sec">
+<div class="c"><h2>Soil moisture trend <span class="tag ts">ThingSpeak · Field 1</span></h2><canvas id="c1"></canvas></div>
+<div class="c"><h2>Temperature &amp; humidity <span class="tag ts">ThingSpeak · Field 2,3</span></h2><canvas id="c2"></canvas></div>
+</div>
+
+<div class="sec">
+<div class="c"><h2>Control panel <span class="tag bk">Blynk · Virtual pins</span></h2>
+<div class="row"><div>Pump (V0)<br><small style="color:var(--mu)">Manual ON/OFF</small></div><label class="sw"><input type="checkbox" id="pump"><span></span></label></div>
+<div class="row"><div>Auto irrigation (V1)<br><small style="color:var(--mu)">Pump follows threshold</small></div><label class="sw"><input type="checkbox" id="auto" checked><span></span></label></div>
+<div class="row"><div>Valve zone 2 (V2)</div><label class="sw"><input type="checkbox" id="z2"><span></span></label></div>
+<div style="padding-top:10px">Moisture threshold (V3): <b id="thv">35</b>%<input type="range" id="thr" min="10" max="70" value="35"></div>
+</div>
+<div class="c"><h2>Event log / alerts</h2><div id="log"></div></div>
+</div>
+
+<div class="sec">
+<div class="c"><h2>System architecture</h2><div class="flow"><b>Soil sensor</b>→<b>DHT11</b>→<b>ESP32 / NodeMCU</b>→<b>Wi-Fi</b>→<b>ThingSpeak (data + charts)</b>⇄<b>Blynk (app control)</b>→<b>Relay</b>→<b>Water pump</b></div>
+<p style="color:var(--mu);font-size:.85rem;margin-bottom:0">The ESP32 reads sensors, uploads to ThingSpeak, and the pump relay is switched by Blynk commands or by the auto-threshold logic.</p></div>
+<div class="c tbl"><h2>ThingSpeak vs Blynk</h2><table><tr><th></th><th>ThingSpeak</th><th>Blynk</th></tr><tr><td>Strength</td><td>Data logging, MATLAB analytics</td><td>Mobile control UI</td></tr><tr><td>Use here</td><td>Moisture/temp history</td><td>Pump &amp; valve control</td></tr><tr><td>Protocol</td><td>HTTP / MQTT</td><td>Blynk TCP / HTTP</td></tr></table></div>
+</div>
+<footer>Demo dashboard · Precision Agriculture &amp; Smart Irrigation · IoT Sensors course</footer>
+</div>
+<script>
+// ---- OPTIONAL LIVE MODE (works when this file is hosted on GitHub Pages / Netlify etc.) ----
+const CFG={CHANNEL_ID:"",READ_KEY:""}; // fill with ThingSpeak channel: field1=moisture, field2=temp, field3=humidity, field4=tank
+// ------------------------------------------------------------------------------------------
+const $=id=>document.getElementById(id),N=60;
+const S={m:55,t:29,h:62,tk:85,lx:600,pump:false,water:0};
+const H={m:[],t:[],h:[]};let live=false;
+function log(x,c){const d=document.createElement("div");d.textContent=new Date().toLocaleTimeString()+"  "+x;if(c)d.style.color=c;$("log").prepend(d);while($("log").children.length>40)$("log").lastChild.remove()}
+function rnd(a){return (Math.random()-.5)*a}
+function step(){
+ const th=+$("thr").value,auto=$("auto").checked;
+ const hr=new Date().getHours()+new Date().getMinutes()/60;
+ S.t+=(24+8*Math.sin((hr-9)/24*2*Math.PI)-S.t)*.05+rnd(.4);
+ S.h+=(70-S.t*1.2+10-S.h)*.08+rnd(1.2);S.h=Math.min(95,Math.max(25,S.h));
+ S.lx=Math.max(0,Math.round(900*Math.sin(Math.PI*Math.max(0,Math.min(1,(hr-6)/12)))+rnd(40)));
+ if(auto){const want=S.m<th;if(want!==S.pump){S.pump=want&&S.tk>5;$("pump").checked=S.pump;log(S.pump?"Auto: moisture below "+th+"% → pump ON":"Auto: moisture OK → pump OFF",S.pump?"var(--bl)":"var(--ac)")}}
+ S.m+=S.pump?2.2:-(.35+Math.max(0,S.t-25)*.04);S.m=Math.min(90,Math.max(5,S.m+rnd(.3)));
+ if(S.pump){S.tk=Math.max(0,S.tk-.6);S.water+=1.5;if(S.tk<=5){S.pump=false;$("pump").checked=false;log("⚠ Tank empty – pump stopped","var(--rd)")}}
+ if(S.m<20&&!step.a){log("⚠ ALERT: soil critically dry ("+S.m.toFixed(0)+"%)","var(--rd)");step.a=1}if(S.m>25)step.a=0;
+ if(S.t>36&&!step.b){log("⚠ High temperature "+S.t.toFixed(1)+"°C","var(--og)");step.b=1}if(S.t<34)step.b=0;
+}
+async function pull(){
+ if(!CFG.CHANNEL_ID)return false;
+ try{const r=await fetch(`https://api.thingspeak.com/channels/${CFG.CHANNEL_ID}/feeds.json?results=${N}${CFG.READ_KEY?"&api_key="+CFG.READ_KEY:""}`);
+ const j=await r.json(),f=j.feeds;if(!f.length)return false;
+ H.m=f.map(x=>+x.field1||0);H.t=f.map(x=>+x.field2||0);H.h=f.map(x=>+x.field3||0);
+ const l=f[f.length-1];S.m=+l.field1;S.t=+l.field2;S.h=+l.field3;if(l.field4)S.tk=+l.field4;return true}catch(e){return false}
+}
+function chart(cv,sets,lines){
+ const dpr=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;
+ const x=cv.getContext("2d");x.scale(dpr,dpr);x.clearRect(0,0,w,h);
+ const cs=getComputedStyle(document.documentElement),bd=cs.getPropertyValue("--bd"),mu=cs.getPropertyValue("--mu");
+ const p=28,all=sets.flatMap(s=>s.d),lo=Math.min(...all,...(lines||[]).map(l=>l.v))-3,hi=Math.max(...all,...(lines||[]).map(l=>l.v))+3;
+ const X=i=>p+i/(N-1)*(w-p-6),Y=v=>h-18-(v-lo)/(hi-lo)*(h-28);
+ x.font="10px system-ui";x.fillStyle=mu;x.strokeStyle=bd;x.lineWidth=1;
+ for(let i=0;i<5;i++){const v=lo+(hi-lo)*i/4,y=Y(v);x.beginPath();x.moveTo(p,y);x.lineTo(w,y);x.stroke();x.fillText(Math.round(v),0,y+3)}
+ (lines||[]).forEach(l=>{x.setLineDash([5,4]);x.strokeStyle=l.c;x.beginPath();x.moveTo(p,Y(l.v));x.lineTo(w,Y(l.v));x.stroke();x.setLineDash([])});
+ sets.forEach(s=>{x.strokeStyle=s.c;x.lineWidth=2;x.beginPath();s.d.forEach((v,i)=>{const o=N-s.d.length;i+o>=0&&(i?x.lineTo(X(i+o),Y(v)):x.moveTo(X(i+o),Y(v)))});x.stroke()});
+}
+function render(){
+ $("m").textContent=S.m.toFixed(0);$("mb").style.width=S.m+"%";$("mb").style.background=S.m<25?"var(--rd)":S.m<40?"var(--og)":"var(--ac)";
+ $("t").textContent=S.t.toFixed(1);$("h").textContent=S.h.toFixed(0);$("tk").textContent=S.tk.toFixed(0);$("tb").style.width=S.tk+"%";$("lx").textContent=S.lx;
+ $("ps").textContent=S.pump?"ON 💦":"OFF";$("ps").style.color=S.pump?"var(--bl)":"var(--mu)";$("wu").textContent="Water used today: "+S.water.toFixed(0)+" L";
+ $("ts").textContent=S.t>32?"Hot – increase watering":"Normal range";
+ chart($("c1"),[{d:H.m,c:"#2e9e4f"}],[{v:+$("thr").value,c:"#e53935"}]);
+ chart($("c2"),[{d:H.t,c:"#fb8c00"},{d:H.h,c:"#1e88e5"}]);
+}
+async function tick(){
+ if(live){if(!(await pull()))live=false}
+ if(!live){step();for(const k of["m","t","h"]){H[k].push(S[k]);if(H[k].length>N)H[k].shift()}}
+ $("mode").innerHTML='<span class="dot" style="background:'+(live?'#2e9e4f':'#fb8c00')+'"></span>'+(live?"Live: ThingSpeak":"Simulation mode");
+ render();
+}
+// seed history
+for(let i=0;i<40;i++){step();for(const k of["m","t","h"])H[k].push(S[k])}
+$("pump").onchange=e=>{if($("auto").checked){e.target.checked=S.pump;log("Turn off Auto to control the pump manually","var(--og)");return}S.pump=e.target.checked;log("Manual: pump "+(S.pump?"ON":"OFF"),"var(--bl)")};
+$("auto").onchange=e=>log("Auto irrigation "+(e.target.checked?"enabled":"disabled"));
+$("z2").onchange=e=>log("Valve zone 2 "+(e.target.checked?"OPEN":"CLOSED"));
+$("thr").oninput=e=>{$("thv").textContent=e.target.value;render()};
+$("th").onclick=()=>{const r=document.documentElement,d=getComputedStyle(r).colorScheme==="dark";r.dataset.theme=d?"light":"dark";render()};
+setInterval(()=>$("clock").textContent=new Date().toLocaleTimeString(),1000);
+addEventListener("resize",render);
+log("System started – sensors online","var(--ac)");
+pull().then(ok=>{live=ok;tick();setInterval(tick,2000)});
+</script></body></html>
